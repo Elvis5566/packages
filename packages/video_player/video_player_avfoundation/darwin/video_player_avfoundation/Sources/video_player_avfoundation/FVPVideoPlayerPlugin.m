@@ -264,11 +264,20 @@ static void upgradeAudioSessionCategory(AVAudioSessionCategory requestedCategory
 
 /// Returns the AVPlayerItem corresponding to the given player creation options.
 - (nonnull AVPlayerItem *)playerItemWithCreationOptions:(nonnull FVPCreationOptions *)options {
+  NSURL *url = [NSURL URLWithString:options.uri];
+  NSMutableDictionary<NSString *, id> *itemOptions = [NSMutableDictionary dictionary];
   NSDictionary<NSString *, NSString *> *headers = options.httpHeaders;
-  NSDictionary<NSString *, id> *itemOptions =
-      headers.count == 0 ? nil : @{@"AVURLAssetHTTPHeaderFieldsKey" : headers};
-  AVURLAsset *asset = [AVURLAsset URLAssetWithURL:[NSURL URLWithString:options.uri]
-                                          options:itemOptions];
+  if (headers.count > 0) {
+    itemOptions[@"AVURLAssetHTTPHeaderFieldsKey"] = headers;
+  }
+  NSString *scheme = url.scheme.lowercaseString;
+  if (([scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"]) &&
+      url.pathExtension.length == 0) {
+    // Allow AVFoundation to stream extensionless MP4 videos served as application/octet-stream.
+    itemOptions[@"AVURLAssetOutOfBandMIMETypeKey"] = @"video/mp4; codecs=\"avc1.42E01E, mp4a.40.2\"";
+  }
+  AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url
+                                          options:(itemOptions.count > 0 ? itemOptions : nil)];
   return [AVPlayerItem playerItemWithAsset:asset];
 }
 
